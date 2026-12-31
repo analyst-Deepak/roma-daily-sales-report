@@ -1,3 +1,4 @@
+import { lookupGpsAddress } from '../../services/gpsAddress';
 import { PlanCalendar } from './PlanCalendar';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -152,6 +153,10 @@ export const MorningPlanModule: React.FC<{
       setIsSubmitting(false);
       return;
     }
+    const gpsAddress = gpsRec ? await lookupGpsAddress(gpsRec.latitude, gpsRec.longitude) : '';
+    if (gpsRec && !gpsAddress) {
+      showToast('warning', 'GPS address unavailable', 'Only coordinates will be saved for this location.');
+    }
     const location = gpsRec ? [
       [gpsRec.latitude, gpsRec.longitude].join(','),
       gpsRec.capturedAt, gpsRec.accuracy + 'm', user.id
@@ -176,6 +181,7 @@ export const MorningPlanModule: React.FC<{
           remarks: statusRemark.trim(),
           status: 'Submitted',
           location,
+          gpsAddress,
           latitude: gpsRec?.latitude,
           longitude: gpsRec?.longitude,
           address: gpsRec?.address || '',
@@ -212,6 +218,7 @@ export const MorningPlanModule: React.FC<{
           remarks: company.remarks.trim(),
           status: 'Submitted',
           location,
+          gpsAddress,
           latitude: gpsRec?.latitude,
           longitude: gpsRec?.longitude,
           address: company.address.trim() || gpsRec?.address || '',
@@ -516,19 +523,35 @@ export const MorningPlanModule: React.FC<{
                     <span className="text-amber-400 font-mono">{group.companyCount} total</span>
                   </p>
                   <ul className="space-y-1.5">
-                    {group.plans.slice(0, 4).map((p, idx) => (
-                      <li key={`prev-${p.id || 'plan'}-${idx}`} className="flex items-center justify-between text-slate-300 text-xs truncate">
-                        <span className="truncate font-medium flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
-                          <span className="truncate">{p.partyName}</span>
-                        </span>
-                        {p.city && p.city !== 'Location' && (
-                          <span className="text-[10px] text-slate-400 shrink-0 ml-2 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
-                            {p.city}
-                          </span>
-                        )}
-                      </li>
-                    ))}
+                    {group.plans.slice(0, 4).map(p => {
+                      const hasGPS = p.latitude != null && p.longitude != null;
+                      const companyAddress = p.address?.trim() || (p.city !== 'Location' ? p.city : '');
+                      const address = p.gpsAddress || companyAddress;
+                      const destination = hasGPS ? [p.latitude, p.longitude].join(',') : address;
+                      const mapLabel = 'Open ' + p.partyName + (hasGPS ? ' GPS location' : ' address') + ' in Google Maps';
+                      return (
+                        <li key={p.id} className="flex items-center gap-2 py-1 text-xs">
+                          <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                            <div className="font-semibold flex items-center gap-1.5 text-white">
+                              <span className="size-1.5 rounded-full bg-amber-400 shrink-0" />
+                              {p.partyName}
+                            </div>
+                            <p className="ml-3 mt-1 text-slate-400 leading-relaxed">
+                              {address ? (p.gpsAddress ? 'GPS address: ' : 'Address: ') + address :
+                                hasGPS ? 'GPS: ' + destination : 'Address unavailable'}
+                            </p>
+                          </div>
+                          {destination && (
+                            <a href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destination)}
+                              target="_blank" rel="noopener noreferrer" title={mapLabel} aria-label={mapLabel}
+                              onClick={event => event.stopPropagation()}
+                              className="grid place-items-center shrink-0 size-[44px] rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-600 hover:border-sky-500">
+                              <MapPin size={20} />
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
                     {group.plans.length > 4 && (
                       <li className="text-[11px] text-amber-400 font-semibold pt-1">
                         + {group.plans.length - 4} more companies...
@@ -620,7 +643,7 @@ export const MorningPlanModule: React.FC<{
                       className="flex items-center gap-1 text-emerald-400 hover:underline"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      GPS Logged
+                      <span className="max-w-64 break-words">{plan.gpsAddress || 'GPS Logged'}</span>
                     </a>
                   ) : (
                     <span className="text-slate-500 flex items-center gap-1">
@@ -973,7 +996,7 @@ export const MorningPlanModule: React.FC<{
                             className="flex items-center gap-1 text-emerald-400 hover:underline font-semibold"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>GPS Location</span>
+                            <span className="break-words">{plan.gpsAddress || 'GPS Location'}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (

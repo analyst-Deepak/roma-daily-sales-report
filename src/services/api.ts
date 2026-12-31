@@ -327,8 +327,8 @@ export async function submitMorningPlanToSheet(plan: Omit<MorningPlan, 'id' | 'c
     createdAt: getIndianDateTimeString(),
   };
 
-  // 7-column format matching Google Sheet tab 'Morning Follow Up':
-  // Col A: Uid | Col B: Date | Col C: Sales Person Name | Col D: Company Name | Col E: Address | Col F: Remark | Col G: Location
+  // 8-column format matching Google Sheet tab 'Morning Follow Up':
+  // Col A: Uid | Col B: Date | Col C: Sales Person Name | Col D: Company Name | Col E: Address | Col F: Remark | Col G: Location | Col H: GPS address
   const morningFollowUpRow = [
     newPlan.id,
     newPlan.meetingDate,
@@ -337,6 +337,7 @@ export async function submitMorningPlanToSheet(plan: Omit<MorningPlan, 'id' | 'c
     newPlan.address || newPlan.city || '',
     newPlan.remarks || newPlan.purpose || '',
     newPlan.location || '',
+    newPlan.gpsAddress || '',
   ];
 
   const fullRowData = [
@@ -411,6 +412,7 @@ export async function fetchMorningPlansFromSheet(): Promise<MorningPlan[]> {
               createdAt: getIndianDateTimeString(),
               address,
               ...readLocation(row[6]),
+              gpsAddress: String(row[7] ?? '').trim(),
             });
           } else {
             // Extended format

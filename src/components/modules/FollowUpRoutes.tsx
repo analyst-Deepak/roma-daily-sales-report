@@ -54,6 +54,7 @@ export function FollowUpRoutes() {
           <span className="absolute -left-[17px] grid place-items-center rounded-full w-8 h-8 bg-indigo-600 font-bold" style={{color:'white'}}>{i+1}</span>
           <div className="rounded-xl bg-slate-950 p-4 space-y-2 [overflow-wrap:anywhere]">
             <strong>{i === 0 ? 'Start' : i === route.length-1 ? 'Last stop' : 'Stop'} · {timeFormat.format(new Date(stop.time))} IST</strong>
+            {stop.entries[0].gpsAddress && <p>GPS address: {stop.entries[0].gpsAddress}</p>}
             {stop.entries.map(entry => <div key={entry.id}>
               <p className="font-semibold">{entry.partyName} · {entry.salesPersonName}</p>
               {entry.address && !entry.address.endsWith('(Captured)') && <p className="text-xs text-slate-400">Entered address: {entry.address}</p>}
@@ -66,6 +67,7 @@ export function FollowUpRoutes() {
         </li>)}
       </ol>
     </>}
+    {route.some(stop => stop.entries[0].gpsAddress) && <a className="block text-xs text-slate-400 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Address data &copy; OpenStreetMap contributors</a>}
     {!!missing && <p className="text-xs text-slate-400">Across all dates, {missing} entries have no saved location.</p>}
   </section>;
 }

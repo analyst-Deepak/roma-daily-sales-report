@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { UserPlus, RefreshCw, Pencil, Search, X, CheckCircle2 } from 'lucide-react';
-import { listAccounts, saveAccount, type Account } from '../../services/accounts';
+import { UserPlus, RefreshCw, Pencil, Search, X, CheckCircle2, Trash2 } from 'lucide-react';
+import { deleteAccount, listAccounts, saveAccount, type Account } from '../../services/accounts';
 
 const fields = [
   ['userName','User name','text'],
@@ -36,6 +36,23 @@ export function UserManagement({adminId}: {adminId: string}) {
     setError('');
   }
 
+  async function removeUser(user: Account) {
+    if (busy || !window.confirm(
+      `Delete login ID "${user.id}" for ${user.userName}?\n\nThis removes the account from the Login sheet. Existing sales reports will remain. This cannot be undone here.`
+    )) return;
+    setBusy(true);
+    setNotice('');
+    setError('');
+    try {
+      setUsers(await deleteAccount(user, adminId));
+      setNotice(`Login ID ${user.id} deleted.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete user.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || editing === undefined) return;
@@ -61,7 +78,7 @@ export function UserManagement({adminId}: {adminId: string}) {
 
   const filtered = users.filter(user => (role === 'All' || user.role === role) &&
     [user.id,user.userName,user.gmail,user.role].some(value => value.toLowerCase().includes(query.trim().toLowerCase())));
-  const columns = 'grid items-center gap-3 md:grid-cols-[1.4fr_1fr_1.5fr_6rem_5rem]';
+  const columns = 'grid items-center gap-3 md:grid-cols-[1.4fr_1fr_1.5fr_6rem_12rem]';
   const feedback = error && <p role="alert" className="rounded-xl p-3 bg-rose-500/10 text-rose-400">{error}</p>;
 
   if (editing !== undefined) return <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-sm">
@@ -140,7 +157,14 @@ export function UserManagement({adminId}: {adminId: string}) {
         <span className="col-span-2 md:col-span-1 text-slate-300"><span className="md:hidden">Login ID: </span>{user.id}</span>
         <span className="col-span-2 md:col-span-1 text-slate-400">{user.gmail || 'No email'}</span>
         <span className={'row-start-1 col-start-2 md:row-auto md:col-auto justify-self-start text-xs font-bold rounded-full px-3 py-1 '+(user.role === 'Admin' ? 'bg-indigo-500/10 text-indigo-400' : 'bg-emerald-500/10 text-emerald-400')}>{user.role}</span>
-        <button onClick={() => open(user)} className="flex justify-center items-center gap-1 p-2 rounded-lg text-indigo-400 font-semibold border border-indigo-500/20 hover:bg-indigo-500/10"><Pencil size={15}/>Edit</button>
+        <div className="col-span-2 md:col-span-1 flex gap-2">
+          <button onClick={() => open(user)} className="flex flex-1 justify-center items-center gap-1 p-2 rounded-lg text-indigo-400 font-semibold border border-indigo-500/20 hover:bg-indigo-500/10"><Pencil size={15}/>Edit</button>
+          <button onClick={() => removeUser(user)} aria-label={`Delete login ID ${user.id}`}
+            disabled={user.id.toLowerCase() === adminId.trim().toLowerCase()}
+            className="flex flex-1 justify-center items-center gap-1 p-2 rounded-lg text-rose-400 font-semibold border border-rose-500/20 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed">
+            <Trash2 size={15}/>Delete
+          </button>
+        </div>
       </div>)}
       {!filtered.length && !error && <p className="text-center p-6 text-slate-400">No users found.</p>}
     </div>}

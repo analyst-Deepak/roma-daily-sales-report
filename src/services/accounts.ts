@@ -1,5 +1,5 @@
 import type { User } from '../types';
-import { APPS_SCRIPT_URL, fetchSheetData } from './api';
+import { APPS_SCRIPT_URL, deleteSheetRowByIndex, fetchSheetData } from './api';
 
 export type Account = Omit<User, 'password' | 'role'> & { role: string };
 
@@ -21,6 +21,29 @@ function account(row: unknown[]): Account {
 
 export async function listAccounts() {
   return (await readLogin()).map(account).filter(user => user.id);
+}
+
+export async function deleteAccount(target: Account, adminId: string) {
+  const id = target.id.trim().toLowerCase();
+  if (!id || !adminId.trim() || id === adminId.trim().toLowerCase()) {
+    throw new Error('You cannot delete your own login ID.');
+  }
+  const rows = await readLogin();
+  const matches = (row: unknown[]) => String(row[0] ?? '').trim().toLowerCase() === id;
+  const found = rows.filter(matches);
+  if (found.length !== 1 || JSON.stringify(account(found[0])) !== JSON.stringify(target)) {
+    throw new Error('The account changed or the ID is duplicated. Refresh the user list before deleting.');
+  }
+  if (target.role === 'Admin' && !rows.some(row => !matches(row) && account(row).id && account(row).role === 'Admin')) {
+    throw new Error('The last admin account cannot be deleted.');
+  }
+  const index = rows.indexOf(found[0]) + 2;
+  const ok = await deleteSheetRowByIndex('Login', index);
+  const updated = await readLogin();
+  if (!ok || updated.some(matches)) {
+    throw new Error('Deletion could not be confirmed. Refresh the user list before retrying.');
+  }
+  return updated.map(account).filter(user => user.id);
 }
 
 export async function saveAccount(user: Account, password: string, original: Account | null, adminId: string) {

@@ -341,6 +341,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         plan.address || plan.city || '',
         plan.remarks || plan.purpose || '',
         plan.location || '',
+        plan.gpsAddress || '',
       ];
 
       const fullRowArray = [

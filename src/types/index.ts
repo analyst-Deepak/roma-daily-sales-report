@@ -34,6 +34,7 @@ export interface MorningPlan {
   status: 'Pending' | 'Submitted' | 'Completed';
   createdAt: string;
   location?: string;
+  gpsAddress?: string;
   capturedAt?: string;
   capturedBy?: string;
   accuracy?: number;
