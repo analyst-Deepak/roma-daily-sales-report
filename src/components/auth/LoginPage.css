@@ -1,0 +1,100 @@
+.roma-login {
+  --paper: #fffdfa;
+  --ink: #301e23;
+  --subtle: #705f62;
+  --line: #d9ceca;
+  --accent: #83354c;
+  --danger: #ab233c;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(14px,4vw,60px);
+  color: var(--ink);
+  background: radial-gradient(ellipse at top left,#fffaf1,transparent 65%),linear-gradient(130deg,#f4e6d9,#ece3df);
+}
+html:not(.light) .roma-login {
+  --paper: #291f24;
+  --ink: #fff8f0;
+  --subtle: #d4bfc0;
+  --line: #645057;
+  --accent: #f2bd97;
+  --danger: #ffa4aa;
+  background: radial-gradient(ellipse at top,#422c33,#171217);
+}
+.login-shell {
+  display: grid;
+  width: min(100%, 940px);
+  grid-template-columns: 44% minmax(0,1fr);
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 26px;
+  box-shadow: 0 24px 70px #34141e20,0 4px 12px #34141e0a;
+}
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px;
+  background: radial-gradient(ellipse at 85% 12%,#804054,transparent 68%),linear-gradient(150deg,#5c2937,#31141f);
+  color: #fff2db;
+}
+.brand-seal {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px double #ecc590;
+  border-radius: 50%;
+  color: #ecc590;
+  font: italic 32px Georgia,serif;
+}
+.brand-name { font: bold 26px Georgia,serif; }
+.login-kicker { color: #f2cca0; text-transform: uppercase; letter-spacing: .2em; font-size: 11px; font-weight: 600; margin-top: 4px; }
+.cacao-art { width: 100%; color: #edc691; margin: 24px auto; }
+.brand-caption p { font: 26px Georgia,serif; margin-top: 9px; }
+.login-form { min-width: 0; align-self: center; padding: clamp(32px,5vw,68px); }
+.roma-login h1 { font: bold clamp(30px,3vw,40px)/1.15 Georgia,serif; letter-spacing: -.035em; }
+.login-intro { margin: 9px 0 32px; color: var(--subtle); font-size: 15px; }
+.login-form > label { display: block; margin: 21px 0 8px; font-size: 14px; font-weight: 600; }
+.login-field {
+  display: flex;
+  align-items: center;
+  color: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-left: 15px;
+  gap: 11px;
+}
+.login-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #ad67752b; }
+.login-field:has([aria-invalid=true]) { border-color: var(--danger); }
+.roma-login .login-field input {
+  flex: 1; min-width: 0; height: 50px; font-size: 16px;
+  outline: none; background: transparent !important; color: var(--ink) !important;
+  border: none; box-shadow: none !important;
+}
+.roma-login .login-field input::placeholder { color: var(--subtle) !important; opacity: .9; }
+.roma-login button { cursor: pointer; }
+.login-field button { display: grid; place-items: center; width: 44px; height: 44px; }
+.login-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 20px; font-size: 13px; }
+.login-options input { accent-color: #83354c; width: 16px; height: 16px; }
+.login-options button { font-weight: 650; color: var(--accent); }
+.login-options button:hover { text-decoration: underline; }
+.login-submit {
+  width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center;
+  gap: 12px; margin-top: 26px; font-weight: 650; font-size: 16px;
+  background: linear-gradient(115deg,#83354c,#552033); border-radius: 12px; color: white;
+  box-shadow: 0 6px 14px #56213624; border: 1px solid #ffffff40;
+}
+.login-submit:hover { filter: brightness(1.12); }
+.login-submit:disabled { opacity: .75; cursor: wait; }
+.roma-login [role=alert] { margin-top: 7px; font-size: 14px; color: var(--danger); }
+.roma-login dialog { margin: auto; width: min(90%,390px); background: var(--paper); color: var(--ink); padding: 26px; border-radius: 18px; }
+.roma-login dialog::backdrop { background: #160b13a8; }
+.roma-login h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+@media (max-width: 759px) {
+  .login-shell { grid-template-columns: minmax(0,1fr); max-width: 460px; border-radius: 20px; }
+  .login-brand { padding: 22px 24px; }
+  .cacao-art, .brand-caption { display: none; }
+  .login-form { padding: 30px clamp(18px,6vw,34px); }
+  .login-intro { margin-bottom: 22px; }
+}
