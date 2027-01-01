@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import {
   BarChart,
   Bar,
@@ -20,7 +21,9 @@ import {
 import { BarChart3, PieChart as PieIcon, TrendingUp, Activity, Shield } from 'lucide-react';
 
 export const AnalyticsModule: React.FC = () => {
-  const { morningPlans, eveningReports } = useAuth();
+  const { authState, morningPlans: allMorningPlans, eveningReports: allEveningReports } = useAuth();
+  const morningPlans = allMorningPlans.filter(p => isOwnSalesRecord(authState.user, p.salesPersonName, p.salesPersonId));
+  const eveningReports = allEveningReports.filter(r => isOwnSalesRecord(authState.user, r.salesPersonName, r.salesPersonId));
 
   // --- Chart data derived from real records (no demo/sample values) ---
 

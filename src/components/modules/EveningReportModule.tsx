@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { EveningReport, MorningPlan } from '../../types';
 import { submitEveningReportToSheet, uploadFileToDrive } from '../../services/api';
 import { getIndianDateString, convertDDMMYYYYToInputDate, convertInputDateToDDMMYYYY } from '../../utils/dateUtils';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import {
   Moon,
   Plus,
@@ -24,11 +25,55 @@ import {
   ChevronRight,
   X,
   Trash2,
-  Paperclip,
+  Headphones,
   UserX,
   Plane
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+
+function RecordingPlayer({ url, index }: {url: string; index: number}) {
+  const [open, setOpen] = useState(false);
+  let source: URL;
+  try { source = new URL(url); } catch { return null; }
+  if (source.protocol !== 'https:') return null;
+  const drive = source.hostname === 'drive.google.com';
+  const fileId = drive && (source.pathname.split('/d/')[1]?.split('/')[0] || source.searchParams.get('id'));
+  const preview = fileId && /^[a-zA-Z0-9_-]+$/.test(fileId)
+    ? new URL('https://drive.google.com/file/d/' + fileId + '/preview') : null;
+  const key = source.searchParams.get('resourcekey');
+  if (preview && key) preview.searchParams.set('resourcekey', key);
+
+  return <div className="rounded-xl border border-slate-800 p-3 space-y-2 text-xs">
+    <div className="flex items-center justify-between gap-2 flex-wrap">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 font-semibold text-sky-600">
+        <Headphones size={17}/>{open ? 'Close player' : 'Listen to call ' + (index + 1)}
+      </button>
+      <a href={source.href} target="_blank" rel="noopener noreferrer" className="underline text-slate-400">
+        {drive ? 'Open in Drive' : 'Open file'}
+      </a>
+    </div>
+    {open && (preview ?
+      <iframe title={'Call recording ' + (index + 1)} className="w-full rounded-lg h-40" src={preview.href}/> :
+      <audio controls preload="metadata" className="w-full" src={source.href}/>)}
+  </div>;
+}
+
+function SavedRecordings({urls}: {urls?: string}) {
+  return <>{urls?.split(/,\s*(?=https:\/\/)/).map((url,i) =>
+    <div key={url + i}><RecordingPlayer url={url.trim()} index={i}/></div>
+  )}</>;
+}
+
+function LocalRecording({file}: {file: File}) {
+  const [src, setSrc] = useState('');
+  React.useEffect(() => {
+    const link = URL.createObjectURL(file);
+    setSrc(link);
+    return () => URL.revokeObjectURL(link);
+  }, [file]);
+  return src ? <audio className="w-full" controls preload="metadata" src={src}/> : null;
+}
 
 interface EveningCompanyEntry {
   id: string;
@@ -96,7 +141,7 @@ export const EveningReportModule: React.FC = () => {
     getIndianDateString(new Date(Date.now() + 86400000 * 3))
   );
 
-  // Attachments for the Update Evening Follow Up form (Column K)
+  // Call recordings use the existing Drive folder and sheet column K.
   const EVENING_ATTACHMENT_FOLDER_ID = '1CfN3oREhoozRw0s3g14wuG0UnGdphj9d';
   const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
   const [existingAttachmentUrls, setExistingAttachmentUrls] = useState('');
@@ -222,36 +267,47 @@ export const EveningReportModule: React.FC = () => {
     }
   };
 
+  async function uploadRecordings() {
+    if (!attachmentFiles.length) return existingAttachmentUrls;
+    setIsUploadingAttachments(true);
+    try {
+      const results = await Promise.all(attachmentFiles.map(file =>
+        uploadFileToDrive(file, EVENING_ATTACHMENT_FOLDER_ID)));
+      const urls = [existingAttachmentUrls, ...results].filter(Boolean).join(', ');
+      setExistingAttachmentUrls(urls);
+      const failed = attachmentFiles.filter((_, i) => !results[i]);
+      setAttachmentFiles(failed);
+      if (failed.length) {
+        showToast('error', 'Recording upload failed', 'Retry or remove the failed recordings before saving.');
+        return null;
+      }
+      return urls;
+    } finally {
+      setIsUploadingAttachments(false);
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (isSubmitting) return;
+    const validCompanies = eveningCompanies.filter(c => c.partyName.trim() !== '');
+    if (isNewEntryMode ? !validCompanies.length : !partyName) {
+      showToast('error', 'Incomplete Form', 'Please enter Company Name.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const [attachmentUrls, gpsRec] = await Promise.all([
+      uploadRecordings(),
+      captureGPSLocation('Evening Follow Up Submission').catch(() => null),
+    ]);
+    if (attachmentUrls === null) {
+      setIsSubmitting(false);
+      return;
+    }
+
     if (isNewEntryMode) {
-      const validCompanies = eveningCompanies.filter(c => c.partyName.trim() !== '');
-      if (validCompanies.length === 0) {
-        showToast('error', 'Incomplete Form', 'Please enter at least one Company Name.');
-        return;
-      }
-
-      setIsSubmitting(true);
-
-      let uploadedUrls: string[] = [];
-      if (attachmentFiles.length > 0) {
-        setIsUploadingAttachments(true);
-        const results = await Promise.all(
-          attachmentFiles.map(file => uploadFileToDrive(file, EVENING_ATTACHMENT_FOLDER_ID))
-        );
-        setIsUploadingAttachments(false);
-
-        uploadedUrls = results.filter((url): url is string => !!url);
-        if (uploadedUrls.length < attachmentFiles.length) {
-          showToast('warning', 'Some Attachments Failed', `${attachmentFiles.length - uploadedUrls.length} of ${attachmentFiles.length} file(s) could not be uploaded.`);
-        }
-      }
-      const multiAttachmentUrls = uploadedUrls.filter(Boolean).join(', ');
-
-      // Capture location once for this batch of visits
-      const gpsRec = await captureGPSLocation('Evening Follow Up Submission');
-
       try {
         let count = 0;
         for (const company of validCompanies) {
@@ -272,7 +328,7 @@ export const EveningReportModule: React.FC = () => {
             status: 'Completed',
             latitude: gpsRec?.latitude,
             longitude: gpsRec?.longitude,
-            attachmentUrls: multiAttachmentUrls,
+            attachmentUrls,
           };
 
           const createdCompanyReport = await submitEveningReportToSheet(companyReportData);
@@ -292,32 +348,6 @@ export const EveningReportModule: React.FC = () => {
       }
       return;
     }
-
-    if (!partyName) {
-      showToast('error', 'Incomplete Form', 'Please enter Company Name.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    // Upload any newly selected attachments to Drive before saving the report
-    let uploadedUrls: string[] = [];
-    if (attachmentFiles.length > 0) {
-      setIsUploadingAttachments(true);
-      const results = await Promise.all(
-        attachmentFiles.map(file => uploadFileToDrive(file, EVENING_ATTACHMENT_FOLDER_ID))
-      );
-      setIsUploadingAttachments(false);
-
-      uploadedUrls = results.filter((url): url is string => !!url);
-      if (uploadedUrls.length < attachmentFiles.length) {
-        showToast('warning', 'Some Attachments Failed', `${attachmentFiles.length - uploadedUrls.length} of ${attachmentFiles.length} file(s) could not be uploaded.`);
-      }
-    }
-    const attachmentUrls = [existingAttachmentUrls, ...uploadedUrls].filter(Boolean).join(', ');
-
-    // Capture GPS coordinates for visit check-in
-    const gpsRec = await captureGPSLocation('Evening Follow Up Submission');
 
     const reportData: Omit<EveningReport, 'id' | 'submittedAt'> = {
       morningPlanId: uid || activePlan?.id || undefined,
@@ -475,6 +505,7 @@ export const EveningReportModule: React.FC = () => {
     const map = new Map<string, SalesPersonGroup>();
 
     combinedDataList.forEach(item => {
+      if (!isOwnSalesRecord(user, item.salesPersonName, item.planObj?.salesPersonId || item.reportObj?.salesPersonId)) return;
       const matchesDate =
         selectedDateFilter === 'ALL' ||
         !selectedDateFilter ||
@@ -781,6 +812,10 @@ export const EveningReportModule: React.FC = () => {
                           )}
                         </div>
                       </div>
+
+                      {user?.role === 'Admin' && item.reportObj?.attachmentUrls && (
+                        <SavedRecordings urls={item.reportObj.attachmentUrls}/>
+                      )}
 
                       {/* Details row */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
@@ -1156,61 +1191,36 @@ export const EveningReportModule: React.FC = () => {
                 </>
                 )}
 
-                {/* 7. Attachments */}
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Attachments</label>
-
-                  {existingAttachmentUrls && (
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {existingAttachmentUrls.split(',').map(u => u.trim()).filter(Boolean).map((url, idx) => (
-                        <a
-                          key={`existing-att-${idx}`}
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] px-2 py-1 rounded-lg bg-sky-950/60 text-sky-400 border border-sky-800/60 flex items-center gap-1"
-                        >
-                          <Paperclip className="w-3 h-3" />
-                          <span>Attachment {idx + 1}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  <label className="flex items-center gap-2 p-2.5 bg-slate-950 border border-dashed border-slate-700 rounded-xl text-slate-400 cursor-pointer hover:border-sky-500 transition-colors">
-                    <Paperclip className="w-4 h-4 shrink-0" />
-                    <span className="text-xs">Click to add file(s)</span>
-                    <input
-                      type="file"
-                      multiple
-                      onChange={(e) => {
-                        const files = e.target.files ? Array.from(e.target.files) : [];
-                        setAttachmentFiles(prev => [...prev, ...files]);
-                        e.target.value = '';
-                      }}
-                      className="hidden"
-                    />
+                <div className="space-y-2">
+                  <label htmlFor="call-recordings" className="block text-slate-300 font-semibold">Call Recording</label>
+                  {user?.role === 'Admin' && <SavedRecordings urls={existingAttachmentUrls}/>}
+                  <label className="relative flex items-center gap-2 rounded-xl bg-sky-500/10 border border-dashed border-sky-500/40 p-3 text-sky-600 font-semibold focus-within:ring-2">
+                    <Headphones size={18}/> Upload call recording
+                    <input id="call-recordings" type="file" multiple disabled={isSubmitting}
+                      accept="audio/*,.mp3,.m4a,.wav,.aac,.amr,.ogg,.opus,.flac"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      onChange={event => {
+                        const files = Array.from<File>(event.currentTarget.files || []);
+                        const audio = files.filter(file => file.type.startsWith('audio/') ||
+                          ((!file.type || file.type === 'application/octet-stream') && /\.(mp3|m4a|wav|aac|amr|ogg|opus|flac)$/i.test(file.name)));
+                        if (audio.length !== files.length) showToast('error', 'Invalid file', 'Choose an audio recording.');
+                        setAttachmentFiles(prev => [...prev, ...audio]);
+                        event.target.value = '';
+                      }}/>
                   </label>
-
-                  {attachmentFiles.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {attachmentFiles.map((file, idx) => (
-                        <span
-                          key={`new-att-${idx}-${file.name}`}
-                          className="text-[11px] px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5"
-                        >
-                          <span className="truncate max-w-[140px]">{file.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setAttachmentFiles(prev => prev.filter((_, i) => i !== idx))}
-                            className="text-slate-500 hover:text-rose-400"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
+                  <p className="text-xs text-slate-400">Upload authorized audio only. Admins can listen to saved recordings.</p>
+                  {isNewEntryMode && eveningCompanies.length > 1 && <p className="text-amber-400">These recordings will be linked to all companies in this submission.</p>}
+                  {attachmentFiles.map((file, idx) => (
+                    <div key={file.name + idx} className="space-y-2 rounded-xl border border-slate-800 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate">{file.name}</span>
+                        <button type="button" disabled={isSubmitting} aria-label={'Remove ' + file.name}
+                          onClick={() => setAttachmentFiles(prev => prev.filter((_,i) => i !== idx))}
+                          className="p-2 text-rose-400"><X size={16}/></button>
+                      </div>
+                      <LocalRecording file={file}/>
                     </div>
-                  )}
+                  ))}
                 </div>
 
                 {/* Submit button */}
@@ -1222,7 +1232,7 @@ export const EveningReportModule: React.FC = () => {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Saving Evening Follow Up...</span>
+                      <span>{isUploadingAttachments ? 'Uploading call recordings...' : 'Saving Evening Follow Up...'}</span>
                     </>
                   ) : (
                     <>

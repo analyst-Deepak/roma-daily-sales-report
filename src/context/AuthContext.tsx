@@ -594,7 +594,11 @@ plan.address || ''
           showToast('warning', 'GPS Location Notice', 'Location unavailable. Check GPS and browser permissions.');
           resolve(null);
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: actionSource === 'Morning Plan Submission' || actionSource === 'Evening Follow Up Submission' ? 3000 : 0,
+        }
       );
     });
   };

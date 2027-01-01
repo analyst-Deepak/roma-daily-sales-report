@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchTargetsFromSheet, assignTargetToSheet, fetchSalesPersonsFromLoginSheet, fetchCRMOrdersFromSheet, deleteSheetRowById, updateSheetRow } from '../../services/api';
 import { TargetRecord, CRMOrderRecord } from '../../types';
 import { getIndianDateTimeString } from '../../utils/dateUtils';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import {
   Target,
   TrendingUp,
@@ -228,6 +229,7 @@ export const TargetModule: React.FC = () => {
 
   // Filter targets
   const filteredTargets = targets.filter(t => {
+    if (!isOwnSalesRecord(authState.user, t.salesPersonName)) return false;
     const formattedMonth = formatMonthDisplay(t.month);
     const matchesSearch =
       t.salesPersonName.toLowerCase().includes(searchTerm.toLowerCase()) ||

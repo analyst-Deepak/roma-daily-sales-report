@@ -1,13 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getIndianDateString, isDateWithinRange, convertInputDateToDDMMYYYY } from '../../utils/dateUtils';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import { FileSpreadsheet, Download, Filter, FileText, FileCode, Search, Calendar, User, Shield, ChevronLeft, ChevronRight, UserX, Plane, X, CheckCircle2, Clock, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import jsPDF from 'jspdf';
 import * as XLSX from 'xlsx';
 
 export const ReportsModule: React.FC = () => {
-  const { morningPlans, eveningReports, showToast } = useAuth();
+  const { authState, morningPlans: allMorningPlans, eveningReports: allEveningReports, showToast } = useAuth();
+  const morningPlans = allMorningPlans.filter(p => isOwnSalesRecord(authState.user, p.salesPersonName, p.salesPersonId));
+  const eveningReports = allEveningReports.filter(r => isOwnSalesRecord(authState.user, r.salesPersonName, r.salesPersonId));
 
   // Filters
   const [reportType, setReportType] = useState('Daily');

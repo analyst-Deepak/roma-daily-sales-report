@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { MorningPlan } from '../../types';
 import { submitMorningPlanToSheet, fetchSalesPersonsFromLoginSheet } from '../../services/api';
 import { getIndianDateString, convertDDMMYYYYToInputDate, convertInputDateToDDMMYYYY } from '../../utils/dateUtils';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import {
   Sun,
   Plus,
@@ -201,9 +202,9 @@ export const MorningPlanModule: React.FC<{
       return;
     }
 
-    let count = 0;
+    const saved = new Set<CompanyVisitEntry>();
     try {
-      for (const company of validCompanies) {
+      const saveCompany = async (company: CompanyVisitEntry) => {
         const planData: Omit<MorningPlan, 'id' | 'createdAt'> = {
           salesPersonId: user?.id || 'SALES01',
           salesPersonName: salesPersonName || user?.userName || 'Sales Executive',
@@ -226,9 +227,15 @@ export const MorningPlanModule: React.FC<{
 
         const createdPlan = await submitMorningPlanToSheet(planData);
         addMorningPlan(createdPlan);
-        count++;
-      }
+        saved.add(company);
+      };
 
+      for (let i = 0; i < validCompanies.length; i += 3) {
+        const results = await Promise.allSettled(validCompanies.slice(i, i + 3).map(saveCompany));
+        const failure = results.find(result => result.status === 'rejected');
+        if (failure?.status === 'rejected') throw failure.reason;
+      }
+      const count = saved.size;
       showToast(
         'success',
         'Morning Follow Up Created',
@@ -239,7 +246,7 @@ export const MorningPlanModule: React.FC<{
       setCompanies([{ id: Date.now().toString(), partyName: '', address: '', remarks: '' }]);
       setShowModal(false);
     } catch (err: any) {
-      if (count) setCompanies(validCompanies.slice(count));
+      if (saved.size) setCompanies(validCompanies.filter(company => !saved.has(company)));
       showToast('error', 'Submission Failed', err.message || 'Could not save Morning Plan.');
     } finally {
       setIsSubmitting(false);
@@ -297,6 +304,7 @@ export const MorningPlanModule: React.FC<{
     const map = new Map<string, MorningPlan>();
     morningPlans.forEach(p => {
       if (!p || !p.id) return;
+      if (!isOwnSalesRecord(user, p.salesPersonName, p.salesPersonId)) return;
       const matchesDate =
         selectedDateFilter === 'ALL' ||
         !selectedDateFilter ||
@@ -317,7 +325,7 @@ export const MorningPlanModule: React.FC<{
     });
 
     return Array.from(map.values());
-  }, [morningPlans, selectedDateFilter, searchTerm]);
+  }, [morningPlans, selectedDateFilter, searchTerm, user]);
 
   // Group filtered plans by Sales Person Name
   const groupedBySalesPerson: SalesPersonSummaryGroup[] = useMemo(() => {
@@ -347,12 +355,13 @@ export const MorningPlanModule: React.FC<{
   }, [filteredPlans]);
 
   const availableDates = useMemo(() => new Set<string>(
-    morningPlans.filter(p => p?.id && p.meetingDate).map(p => p.meetingDate)
-  ), [morningPlans]);
+    morningPlans
+      .filter(p => p?.id && p.meetingDate && isOwnSalesRecord(user, p.salesPersonName, p.salesPersonId))
+      .map(p => p.meetingDate)
+  ), [morningPlans, user]);
 
   return (
     <div className="space-y-6">
-      {user?.role !== 'Sales' && <>
       {/* Header Banner */}
       <div className="relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
         {/* Soft accent glow — theme-safe */}
@@ -658,7 +667,6 @@ export const MorningPlanModule: React.FC<{
         </div>
       )}
 
-      </>}
       {/* MODAL 1: CREATE NEW MORNING PLAN */}
 
         {showModal && (

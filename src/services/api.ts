@@ -6,6 +6,13 @@ export const APPS_SCRIPT_URL =
   import.meta.env.VITE_APPS_SCRIPT_URL ||
   'https://script.google.com/macros/s/AKfycbwHY-CLx4dRzVbgh6UGmm7450umMgEpl1lq5jKX3KNN0G-GUj1_UkFqVM1KptKRRZX5/exec';
 
+// Multiple follow-ups can start in the same millisecond.
+let lastFollowUpId = 0;
+function nextFollowUpId() {
+  lastFollowUpId = Math.max(Date.now(), lastFollowUpId + 1);
+  return lastFollowUpId;
+}
+
 // Helper to normalize keys from Google Apps Script / Sheet row object
 function normalizeUserData(rawData: Record<string, any>): User {
   const getVal = (...keys: string[]) => {
@@ -323,7 +330,7 @@ export async function submitMorningPlanToSheet(plan: Omit<MorningPlan, 'id' | 'c
   const newPlan: MorningPlan = {
     ...plan,
     meetingDate: getIndianDateString(plan.meetingDate),
-    id: 'MP-' + Date.now(),
+    id: 'MP-' + nextFollowUpId(),
     createdAt: getIndianDateTimeString(),
   };
 
@@ -451,7 +458,7 @@ export async function submitEveningReportToSheet(report: Omit<EveningReport, 'id
   const newReport: EveningReport = {
     ...report,
     followUpDate: report.followUpDate ? getIndianDateString(report.followUpDate) : '',
-    id: report.morningPlanId ? `ER-${report.morningPlanId}` : 'ER-' + Date.now(),
+    id: report.morningPlanId ? `ER-${report.morningPlanId}` : 'ER-' + nextFollowUpId(),
     submittedAt: getIndianDateTimeString(),
   };
 

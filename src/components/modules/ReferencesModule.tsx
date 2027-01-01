@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ReferenceRecord } from '../../types';
 import { submitReferenceToSheet, fetchSalesPersonsFromLoginSheet } from '../../services/api';
 import { getIndianDateString, convertInputDateToDDMMYYYY, convertDDMMYYYYToInputDate } from '../../utils/dateUtils';
+import { isOwnSalesRecord } from '../../utils/userFilter';
 import {
   UserPlus,
   Search,
@@ -155,6 +156,10 @@ export const ReferencesModule: React.FC = () => {
 
   // Filtered References
   const filteredReferences = references.filter(ref => {
+    const ownsRef =
+      isOwnSalesRecord(authState.user, ref.allottedToSalesPersonName) ||
+      isOwnSalesRecord(authState.user, ref.refGivenBy);
+    if (!ownsRef) return false;
     const matchesSearch =
       (ref.clientName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (ref.companyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
