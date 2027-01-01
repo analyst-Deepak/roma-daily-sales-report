@@ -82,6 +82,7 @@ const formatMonthDisplay = (val: any): string => {
 export const TargetModule: React.FC = () => {
   const { authState, showToast } = useAuth();
   const user = authState.user;
+  const isAdmin = user?.role === 'Admin';
 
   // Real data state from Google Sheet
   const [targets, setTargets] = useState<TargetRecord[]>([]);
@@ -376,7 +377,8 @@ export const TargetModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Assign Target Form (Visible to Admin/Manager or for direct assignment) */}
+      {/* Assign Target Form (Admin only) */}
+      {isAdmin && (
       <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-5 shadow-lg">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -491,6 +493,7 @@ export const TargetModule: React.FC = () => {
           </div>
         </form>
       </div>
+      )}
 
       {/* Target Live Data Table */}
       <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
@@ -536,22 +539,24 @@ export const TargetModule: React.FC = () => {
                 <th className="p-3">Sales Person Name</th>
                 <th className="p-3">Target Progress</th>
                 <th className="p-3 text-right">Amount (₹)</th>
-                <th className="p-3">Remark</th>
-                <th className="p-3 rounded-r-xl text-center">Actions</th>
+                <th className={isAdmin ? 'p-3' : 'p-3 rounded-r-xl'}>Remark</th>
+                {isAdmin && <th className="p-3 rounded-r-xl text-center">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 8 : 7} className="p-8 text-center text-slate-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-sky-600" />
                     <span>Fetching target records...</span>
                   </td>
                 </tr>
               ) : filteredTargets.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-500 font-medium">
-                    No target records found. Assign a target above to insert data.
+                  <td colSpan={isAdmin ? 8 : 7} className="p-8 text-center text-slate-500 font-medium">
+                    {isAdmin
+                      ? 'No target records found. Assign a target above to insert data.'
+                      : 'No target records found.'}
                   </td>
                 </tr>
               ) : (
@@ -579,6 +584,7 @@ export const TargetModule: React.FC = () => {
                       ₹{(t.amount || 0).toLocaleString('en-IN')}
                     </td>
                     <td className="p-3 text-slate-400 max-w-xs truncate">{t.remark || '-'}</td>
+                    {isAdmin && (
                     <td className="p-3 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button onClick={() => setEditingTarget(t)} className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer" title="Edit">
@@ -589,6 +595,7 @@ export const TargetModule: React.FC = () => {
                         </button>
                       </div>
                     </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -599,7 +606,7 @@ export const TargetModule: React.FC = () => {
 
       {/* EDIT TARGET MODAL */}
       <AnimatePresence>
-        {editingTarget && (
+        {isAdmin && editingTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}

@@ -44,7 +44,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile,
   closeMobile,
 }) => {
-  const { logout } = useAuth();
+  const { authState, logout } = useAuth();
+  const isAdmin = authState.user?.role === 'Admin';
 
   const sidebarContent = (
     <div className="h-full flex flex-col bg-slate-900 border-r border-slate-800/80 text-slate-200">
@@ -75,7 +76,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
-        {navItems.map((item) => {
+        {navItems
+          .filter((item) => isAdmin || item.id !== 'gps_tracking')
+          .map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
 
